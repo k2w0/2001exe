@@ -443,22 +443,31 @@
          <div class="dim">ⓒ 2001.EXE 이벤트팀 (퇴근함)</div>`;
   }
 
-  /* ───── 공지 팝업 (처음 접속 시 / 공지사항 버튼) ───── */
+  /* ───── 공지 팝업 2개 (업데이트 공지 + 이용 안내) — 처음 접속 시 / 공지사항 버튼 ───── */
   const ndlg = $("noticeDlg");
-  function openNotice() { $("noticeToday").checked = false; ndlg.classList.add("show"); }
-  function closeNotice() {
-    if ($("noticeToday").checked) {   // 오늘 하루 안 보기: 한국 시간 내일 0시까지
-      const k = new Date(Date.now() + 9 * 3600e3); k.setUTCHours(24, 0, 0, 0);
-      try { localStorage.setItem("noticeHideUntil", String(k.getTime() - 9 * 3600e3)); } catch {}
+  const NOTICES = ["nUpdate", "nGuide"];
+  const hiddenToday = (id) => { try { return Date.now() < Number(localStorage.getItem("noticeHide_" + id) || 0); } catch { return false; } };
+  function openNotice(force) {
+    let any = false;
+    for (const id of NOTICES) {
+      const hide = !force && hiddenToday(id);
+      $(id).classList.toggle("closed", hide);
+      $(id).querySelector(".ntoday").checked = false;
+      if (!hide) any = true;
     }
-    ndlg.classList.remove("show");
+    if (any) ndlg.classList.add("show");
   }
-  $("noticeBtn").addEventListener("click", openNotice);
-  $("noticeClose").addEventListener("click", closeNotice);
-  $("noticeX").addEventListener("click", closeNotice);
-  let hideUntil = 0;
-  try { hideUntil = Number(localStorage.getItem("noticeHideUntil")) || 0; } catch {}
-  if (Date.now() > hideUntil && location.hash !== "#admin") setTimeout(openNotice, 400);
+  function closeOne(id) {
+    if ($(id).querySelector(".ntoday").checked) {   // 오늘 하루 안 보기: 한국 시간 내일 0시까지
+      const k = new Date(Date.now() + 9 * 3600e3); k.setUTCHours(24, 0, 0, 0);
+      try { localStorage.setItem("noticeHide_" + id, String(k.getTime() - 9 * 3600e3)); } catch {}
+    }
+    $(id).classList.add("closed");
+    if (NOTICES.every((n) => $(n).classList.contains("closed"))) ndlg.classList.remove("show");
+  }
+  NOTICES.forEach((id) => $(id).querySelectorAll("[data-nclose]").forEach((b) => b.addEventListener("click", () => closeOne(id))));
+  $("noticeBtn").addEventListener("click", () => openNotice(true));
+  if (location.hash !== "#admin") setTimeout(() => openNotice(false), 400);
 
   /* ───── 팝업 ───── */
   const popup = $("popup");

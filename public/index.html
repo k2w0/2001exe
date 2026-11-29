@@ -202,6 +202,16 @@
   /* 공지 팝업 */
   #noticeDlg { z-index: 60; }
   .notice-win { width: 430px; max-width: calc(100vw - 16px); }
+  .nwins { display: flex; gap: 16px; align-items: flex-start; justify-content: center; padding: 8px; max-width: 100vw; }
+  .notice-win.closed { display: none; }
+  .nbody .heart { color: #ff3c6a; animation: blink .8s steps(1) infinite; }
+  .ncta { text-align: center; margin: 6px 0 10px; }
+  .ncta .gbtn { height: 36px; padding: 0 20px; }
+  /* 화면이 좁으면 공지 창을 겹쳐서: 위 창을 닫으면 아래 창이 보임 */
+  @media (max-width: 900px) {
+    .nwins { display: block; }
+    #nUpdate:not(.closed) ~ #nGuide { display: none; }
+  }
   .nbody { max-height: min(62vh, 560px); overflow-y: auto; padding: 14px 18px; color: #e8eeff; font: 14px/1.7 "Gulim", "굴림", "Dotum", sans-serif;
     background: radial-gradient(ellipse at 50% 0, #1b3c9a, #061340 60%, #020822); border: 2px solid #3b6dff; margin: 0 3px; }
   .nbody p { margin: 4px 0 10px; }
@@ -716,8 +726,25 @@
 </div>
 
 <div class="overlay" id="noticeDlg">
-  <div class="dlg notice-win">
-    <div class="titlebar"><span class="t">::: 2001.EXE 공지사항 ::: -- 웹 페이지 대화 상자</span><div class="ctl"><span class="x" id="noticeX">×</span></div></div>
+ <div class="nwins">
+  <div class="dlg notice-win" id="nUpdate">
+    <div class="titlebar"><span class="t">::: 2001.EXE 업데이트 공지 ::: -- 웹 페이지 대화 상자</span><div class="ctl"><span class="x" data-nclose>×</span></div></div>
+    <div class="nbody">
+      <div class="ntitle">★☆★ 업데이트 공지 ★☆★</div>
+      <p>안녕하세요~ <b class="y">2001.EXE 운영자</b> 입니다 (_ _)</p>
+      <p>이번 업데이트로 사이트가 <b class="p">로그인 후 이용</b>하도록 바뀌었어요!!<br>대화 구경은 지금처럼 누구나 할 수 있지만,<br><b class="y">채팅은 회원만</b> 칠 수 있습니다~</p>
+      <p>그래서 <b class="y">기존 횐님들</b>도 회원 정보를 새로 등록해 주셔야 해요 ㅠ.ㅠ<br>가입은 운영자가 직접 도와드릴게요!!</p>
+      <p class="nend">▶ 기존 횐님들은 고객센터로 찾아와 주세요~ <span class="heart">♥</span></p>
+      <div class="ncta"><button type="button" class="gbtn blue" data-link="cs">고객센터 바로가기</button></div>
+      <p class="g" style="text-align:center">불편 드려서 죄송하고...<br>앞으로도 2001.EXE 많이 사랑해 주세요 ^ㅡ^*</p>
+    </div>
+    <div class="nfoot">
+      <label><input type="checkbox" class="ntoday"> 오늘 하루 이 창을 열지 않음</label>
+      <button data-nclose>닫기</button>
+    </div>
+  </div>
+  <div class="dlg notice-win" id="nGuide">
+    <div class="titlebar"><span class="t">::: 2001.EXE 이용 안내 ::: -- 웹 페이지 대화 상자</span><div class="ctl"><span class="x" data-nclose>×</span></div></div>
     <div class="nbody">
       <div class="ntitle">★☆★ 2001.EXE 이용 안내 ★☆★</div>
       <p>안녕하세요~ <b class="y">2001.EXE 운영자</b> 입니다 (_ _)<br>저희 사이트를 찾아주셔서 감사합니다 ^^*</p>
@@ -737,10 +764,11 @@
       <p class="nend">즐거운 시간 되세요~ ^ㅡ^/</p>
     </div>
     <div class="nfoot">
-      <label><input type="checkbox" id="noticeToday"> 오늘 하루 이 창을 열지 않음</label>
-      <button id="noticeClose">닫기</button>
+      <label><input type="checkbox" class="ntoday"> 오늘 하루 이 창을 열지 않음</label>
+      <button data-nclose>닫기</button>
     </div>
   </div>
+ </div>
 </div>
 
 <div class="overlay" id="popup">
