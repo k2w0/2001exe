@@ -128,7 +128,7 @@
   // 휴대폰에서는 입력칸을 눌러도 크게 열림
   msg.addEventListener("focus", () => { if (isTouch) openChat(); });
   const COLORS = ["#3cff6a", "#2ab8ff", "#b48cff", "#5ab0ff", "#39e6a0", "#7fd0ff", "#ffd23a", "#ff8ad8"];
-  let ws = null, retry = 0, banned = false, adminKey = null, isAdmin = false, loading = false, unseen = 0, locked = false;
+  let ws = null, retry = 0, banned = false, isAdmin = false, loading = false, unseen = 0, locked = false;
   function applyLock(on) {   // 채팅 잠금 상태를 화면에 반영 (관리자는 계속 입력 가능)
     locked = on;
     $("lockBar").hidden = !on;
@@ -199,10 +199,10 @@
           log.scrollTop = log.scrollHeight; unseen = 0; $("newMsg").hidden = true;
           add({ type: "system", text: "익명으로 입장하셨습니다. 채팅을 칠 때마다 닉네임이 바뀝니다.", ts: Date.now() });
           send.disabled = false; msg.disabled = false;
+          if (d.admin) { isAdmin = true; document.body.classList.add("admin"); $("adminBar").hidden = false; }
           applyLock(!!d.locked);
           if (!isTouch && !d.locked) msg.focus();   // 휴대폰에서는 자동으로 키보드 안 띄움
           statusEl.textContent = "완료";
-          if (adminKey) wsSend({ type: "admin_login", key: adminKey });
           break;
         case "presence": presence(d); break;
         case "lock": applyLock(d.on); break;
@@ -214,21 +214,21 @@
           statusEl.textContent = "접속이 차단되었습니다.";
           showPopup("관리자에 의해 접속이 차단되었습니다.");
           break;
-        case "admin_ok":
-          isAdmin = true; document.body.classList.add("admin");
-          $("adminBar").hidden = false; $("adminDlg").classList.remove("show");
-          renderBans(d.bans); applyLock(locked);
-          break;
-        case "admin_fail":
-          adminKey = null; $("adminErr").textContent = d.text;
+        case "kicked":
+          banned = true; setLoggedIn(null); showGate(true);
+          showPopup("관리자에 의해 탈퇴 처리되었습니다.");
           break;
         case "bans": renderBans(d.bans); break;
+        case "requests": renderReqs(d.list); break;
+        case "members": renderMembers(d.list); break;
         default: add(d);
       }
     };
-    ws.onclose = () => {
+    ws.onclose = async () => {
       send.disabled = true;
       if (banned) return;
+      const d = await api("/api/me");   // 로그인이 풀렸으면 재연결 대신 로그인 화면
+      if (d.ok === false && !d.error) { setLoggedIn(null); showGate(true); statusEl.textContent = "완료"; return; }
       const wait = Math.min(1000 * 2 ** retry++, 15000);
       statusEl.textContent = `페이지를 표시할 수 없습니다. ${Math.round(wait / 1000)}초 후 다시 연결합니다...`;
       setTimeout(connect, wait);
@@ -251,14 +251,19 @@
   function openAdmin() { $("adminErr").textContent = ""; $("adminDlg").classList.add("show"); $("adminKey").focus(); }
   if (location.hash === "#admin") openAdmin();
   window.addEventListener("hashchange", () => location.hash === "#admin" && !isAdmin && openAdmin());
-  $("adminForm").addEventListener("submit", (e) => {
+  $("adminForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    adminKey = $("adminKey").value; $("adminKey").value = "";
-    wsSend({ type: "admin_login", key: adminKey });
+    const key = $("adminKey").value; $("adminKey").value = "";
+    const d = await api("/api/admin-login", { key });
+    if (!d.ok) { $("adminErr").textContent = d.error || "로그인 실패"; return; }
+    $("adminDlg").classList.remove("show");
+    history.replaceState(null, "", location.pathname);
+    if (ws) { ws.onclose = null; ws.close(); }
+    banned = false; retry = 0; boot();
   });
   $("adminCancel").addEventListener("click", () => $("adminDlg").classList.remove("show"));
   $("lockBtn").addEventListener("click", () => wsSend({ type: "lock", on: !locked }));
-  $("adminOut").addEventListener("click", () => { location.hash = ""; location.reload(); });
+  $("adminOut").addEventListener("click", async () => { await api("/api/logout", {}); location.replace(location.pathname); });
 
   log.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]");
@@ -273,13 +278,119 @@
     for (const b of bans) {
       const row = document.createElement("div"); row.className = "row";
       const id = document.createElement("code"); id.textContent = "#" + b.h.slice(0, 6);
-      const t = document.createElement("span"); t.textContent = `${new Date(b.ts).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · "${b.sample}"`;
+      const t = document.createElement("span"); t.textContent = `${b.uid ? "[" + b.uid + "] " : ""}${new Date(b.ts).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} · "${b.sample}"`;
       const un = document.createElement("button"); un.className = "dbtn"; un.textContent = "해제";
       un.addEventListener("click", () => wsSend({ type: "unban", h: b.h }));
       row.append(id, t, un); box.append(row);
     }
   }
   $("banListBtn").addEventListener("click", () => $("banDlg").classList.add("show"));
+
+  /* ───── 관리자: 가입 요청 / 회원 목록 ───── */
+  const fmt = (ts) => new Date(ts).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  let prevReq = null;
+  function renderReqs(list) {
+    $("reqBtn").textContent = `가입 요청 (${list.length})`;
+    $("reqBtn").classList.toggle("alert", list.length > 0);
+    if (prevReq !== null && list.length > prevReq) { showPopup(`새 가입 요청이 들어왔어요!! (대기 ${list.length}건)`); beep(); }
+    prevReq = list.length;
+    const box = $("reqList"); box.textContent = "";
+    if (!list.length) { box.innerHTML = '<div class="empty">대기 중인 가입 요청이 없습니다.</div>'; return; }
+    for (const r of list) {
+      const row = document.createElement("div"); row.className = "row";
+      const t = document.createElement("span"); t.className = "wrap";
+      const id = document.createElement("b"); id.textContent = r.id;
+      t.append(id, document.createTextNode(` · ${fmt(r.ts)}`), document.createElement("br"), document.createTextNode(`누구: ${r.who}`));
+      const ok = document.createElement("button"); ok.className = "dbtn"; ok.textContent = "수락";
+      ok.addEventListener("click", () => wsSend({ type: "approve", id: r.id }));
+      const no = document.createElement("button"); no.className = "dbtn"; no.textContent = "거절";
+      no.addEventListener("click", () => confirm(`${r.id} 님의 가입 요청을 거절할까요?`) && wsSend({ type: "reject", id: r.id }));
+      row.append(t, ok, no); box.append(row);
+    }
+  }
+  function renderMembers(list) {
+    $("memBtn").textContent = `회원 목록 (${list.length})`;
+    const box = $("memList"); box.textContent = "";
+    if (!list.length) { box.innerHTML = '<div class="empty">아직 회원이 없습니다.</div>'; return; }
+    for (const m of list) {
+      const row = document.createElement("div"); row.className = "row";
+      const t = document.createElement("span"); t.className = "wrap";
+      const id = document.createElement("b"); id.textContent = m.id;
+      t.append(id);
+      if (m.banned) { const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = "차단됨"; t.append(" ", tg); }
+      t.append(document.createTextNode(` · 가입 ${fmt(m.ts)}`), document.createElement("br"), document.createTextNode(`누구: ${m.who}`));
+      const out = document.createElement("button"); out.className = "dbtn"; out.textContent = "탈퇴시키기";
+      out.addEventListener("click", () => confirm(`${m.id} 님을 탈퇴시킬까요? (다시 가입 신청해야 들어올 수 있어요)`) && wsSend({ type: "remove_member", id: m.id }));
+      row.append(t, out); box.append(row);
+    }
+  }
+  $("reqBtn").addEventListener("click", () => $("reqDlg").classList.add("show"));
+  $("memBtn").addEventListener("click", () => $("memDlg").classList.add("show"));
+
+  /* ───── 회원 로그인 / 회원가입 ───── */
+  async function api(path, body) {
+    try {
+      const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+      return await r.json();
+    } catch { return { ok: false, error: "서버 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요." }; }
+  }
+  let presTimer = null;
+  function showGate(on) {
+    $("gate").hidden = !on;
+    if (on) {
+      if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
+      log.textContent = ""; msg.disabled = true; send.disabled = true;
+      if (!presTimer) {   // 비회원도 접속자 목록은 보이게
+        const f = async () => { const d = await api("/api/presence"); if (d.ok) presence({ users: d.users, me: null }); };
+        f(); presTimer = setInterval(f, 45000);
+      }
+    } else { clearInterval(presTimer); presTimer = null; }
+  }
+  function setLoggedIn(m) {
+    $("loginForm").hidden = !!m; $("loginIn").hidden = !m;
+    $("meId").textContent = m ? (m.admin ? "관리자" : m.id) : "";
+  }
+  async function boot() {
+    const d = await api("/api/me");
+    if (d.ok) { setLoggedIn(d); showGate(false); connect(); }
+    else { setLoggedIn(null); showGate(true); statusEl.textContent = "완료"; }
+  }
+  async function doLogin(id, pw, errEl) {
+    errEl.textContent = "";
+    id = id.trim().toLowerCase();
+    if (!id || !pw) { errEl.textContent = "아이디와 비밀번호를 입력하세요."; return false; }
+    const d = await api("/api/login", { id, pw });
+    if (!d.ok) { errEl.textContent = d.error || "로그인 실패"; return false; }
+    banned = false; retry = 0;
+    setLoggedIn({ id: d.id }); showGate(false); connect();
+    return true;
+  }
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (await doLogin($("loginId").value, $("loginPw").value, $("loginErr"))) $("loginPw").value = "";
+  });
+  $("loginForm2").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (await doLogin($("loginId2").value, $("loginPw2").value, $("loginErr2"))) { $("loginPw2").value = ""; $("loginDlg").classList.remove("show"); }
+  });
+  $("logoutBtn").addEventListener("click", async () => { await api("/api/logout", {}); location.replace(location.pathname); });
+
+  function openDlg(id) { document.querySelectorAll(".overlay.show").forEach((o) => o.id !== "noticeDlg" && o.classList.remove("show")); $(id).classList.add("show"); }
+  document.querySelectorAll("[data-login]").forEach((b) => b.addEventListener("click", () => { $("loginErr2").textContent = ""; openDlg("loginDlg"); $("loginId2").focus(); }));
+  document.querySelectorAll("[data-signup]").forEach((b) => b.addEventListener("click", () => {
+    $("signupForm").reset(); $("suErr").textContent = ""; $("signupForm").hidden = false; $("signupDone").hidden = true;
+    openDlg("signupDlg"); $("suId").focus();
+  }));
+  document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest(".overlay").classList.remove("show")));
+  $("signupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = $("suErr"); err.textContent = "";
+    const id = $("suId").value.trim().toLowerCase(), pw = $("suPw").value, who = $("suWho").value.trim();
+    if (pw !== $("suPw2").value) { err.textContent = "비밀번호 확인이 달라요."; return; }
+    const d = await api("/api/signup", { id, pw, who });
+    if (!d.ok) { err.textContent = d.error || "신청 실패"; return; }
+    $("signupForm").hidden = true; $("signupDone").hidden = false;
+  });
   $("banClose").addEventListener("click", () => $("banDlg").classList.remove("show"));
 
   /* ───── 링크 설정: 따옴표 안에 주소를 넣으면 누를 때 그 주소로 이동 (비워두면 기존 팝업) ───── */
@@ -360,5 +471,5 @@
   document.querySelectorAll("[data-pop]").forEach((x) => x.addEventListener("click", () => showPopup(x.dataset.pop)));
   $("popupOk").addEventListener("click", () => popup.classList.remove("show"));
 
-  connect();
+  boot();
 })();

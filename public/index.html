@@ -166,6 +166,35 @@
   .newmsg[hidden] { display: none; }
   .newmsg b { color: #ffe14a; }
   .dlg [hidden] { display: none !important; }
+  /* 로그인 / 회원가입 */
+  #loginForm[hidden], #loginIn[hidden], .gate[hidden] { display: none !important; }
+  .login .lerr { color: #ff9a9a; font-size: 12px; min-height: 0; }
+  .login .lerr:empty { display: none; }
+  .login .hello { text-align: center; color: #fff; font: 15px/1.6 "Malgun Gothic", sans-serif; padding: 4px 0 6px; }
+  .login .hello b { color: #ffe14a; }
+  .chat-body { position: relative; }
+  .gate { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 10px;
+    background: repeating-linear-gradient(45deg, rgba(2,8,34,.93) 0 12px, rgba(8,20,60,.93) 12px 24px); }
+  .gbox { text-align: center; padding: 18px 22px; border: 2px solid #ff3cf0; border-radius: 8px; background: radial-gradient(#3a0a5e, #14031f); box-shadow: 0 0 14px #b31bff; color: #fff; max-width: 360px; }
+  .gbox .gt { font: 900 22px "Malgun Gothic", sans-serif; animation: rainbow .8s steps(1) infinite; margin-bottom: 8px; }
+  .gbox p { font: 14px/1.7 "Malgun Gothic", sans-serif; margin: 0 0 12px; }
+  .gbox p b { color: #ffe14a; }
+  .gbtns { display: flex; gap: 8px; justify-content: center; }
+  .gbtns .gbtn { flex: 0 0 120px; }
+  .sform { flex-direction: column; align-items: stretch !important; gap: 8px; font-size: 13px; }
+  .sform label { display: flex; flex-direction: column; gap: 3px; font-weight: bold; }
+  .sform label small { font-weight: normal; color: #555; }
+  .sform input, .sform textarea { padding: 4px 6px; border: 1px solid #7f9db9; font: 14px "Dotum", sans-serif; resize: vertical; }
+  .sform .err { color: #c00; min-height: 1em; }
+  .sintro { background: #fff8d0; border: 1px solid #d4b800; padding: 6px 8px; line-height: 1.6; }
+  .rbtns { display: flex; gap: 6px; justify-content: flex-end; }
+  .sdone { flex-direction: column; align-items: stretch !important; text-align: center; background: #000 !important; color: #fff; }
+  .sdone .big { font: 900 20px "Malgun Gothic", sans-serif; animation: rainbow .6s steps(1) infinite; }
+  .sdone p { line-height: 1.7; }
+  .banlist .row .wrap { white-space: normal; overflow: visible; }
+  .banlist .row b { color: #0a246a; }
+  .banlist .row .tag { color: #fff; background: #c00; padding: 0 4px; font-size: 11px; }
+  #reqBtn.alert { background: #ffe14a; animation: blink2 .8s steps(1) infinite; }
   /* 공지 팝업 */
   #noticeDlg { z-index: 60; }
   .notice-win { width: 430px; max-width: calc(100vw - 16px); }
@@ -216,6 +245,9 @@
   .members li.adm { color: #ff5a5a; font-weight: bold; }
   .adminbar { display: flex; align-items: center; gap: 8px; padding: 5px 8px; background: #3a0000; border: 1px solid #f44; color: #fcc; font-size: 13px; }
   .adminbar[hidden], .lockbar[hidden] { display: none; }
+  .adminbar { flex-wrap: wrap; }
+  .adminbar span { flex-basis: 100%; order: 9; font-size: 12px; }
+  .adminbar button { white-space: nowrap; }
   .lockbar { padding: 6px 8px; text-align: center; color: #bff4ff; font: bold 13px "Malgun Gothic", sans-serif;
     border: 1px solid #7fdcff; background: repeating-linear-gradient(45deg, #08305a 0 10px, #0b3f73 10px 20px); animation: blink2 1.2s steps(1) infinite; }
   #lockBtn.on { background: #ff5a5a; color: #fff; }
@@ -295,8 +327,12 @@
     .members ul { max-height: 90px; display: flex; flex-wrap: wrap; gap: 0 14px; }
     .log { height: 48vh; font-size: 15px; }
     /* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대해서 흔들림 → 16px로 */
-    .inputrow input, .coupon input, #adminKey { font-size: 16px; }
+    .inputrow input, .coupon input, #adminKey, .sform input, .sform textarea, .login input { font-size: 16px; }
     .members ul { overscroll-behavior: contain; }
+    .gate { place-items: start center; padding-top: 24px; }
+    .chat-head { gap: 6px; }
+    .chat-head h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .online { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
     body.chatfull .chat-head { margin: 0; padding: 6px 10px; border-radius: 0; }
     body.chatfull .chat-head { gap: 6px; }
     body.chatfull .chat-head h2 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -422,12 +458,19 @@
     <div class="layout">
       <!-- ───── 왼쪽 ───── -->
       <aside>
-        <div class="frame login">
-          <label>아이디 <input type="text" disabled></label>
-          <label>비밀번호 <input type="password" disabled></label>
-          <div class="btns">
-            <button class="gbtn blue" data-pop="로그인 필요 없음! 접속할 때마다 랜덤 닉네임이 지급됩니다.">로그인</button>
-            <button class="gbtn gray" data-pop="회원가입 없이 익명으로 이용하는 사이트입니다.">회원가입</button>
+        <div class="frame login" id="loginBox">
+          <form id="loginForm">
+            <label>아이디 <input type="text" id="loginId" autocomplete="username" maxlength="12" autocapitalize="off"></label>
+            <label>비밀번호 <input type="password" id="loginPw" autocomplete="current-password" maxlength="64"></label>
+            <div class="lerr" id="loginErr"></div>
+            <div class="btns">
+              <button class="gbtn blue" type="submit">로그인</button>
+              <button class="gbtn gray" type="button" data-signup>회원가입</button>
+            </div>
+          </form>
+          <div id="loginIn" hidden>
+            <div class="hello">★ <b id="meId"></b> 님 ★<br>환영합니다~ ^^*</div>
+            <div class="btns"><button class="gbtn gray" type="button" id="logoutBtn">로그아웃</button></div>
           </div>
         </div>
 
@@ -519,6 +562,13 @@
             <div class="online"><span class="led"></span>현재 접속자 : <b id="count">0</b> 명<button type="button" class="exitbtn" id="chatExit">✕ 나가기</button></div>
           </div>
           <div class="chat-body">
+            <div class="gate" id="gate" hidden>
+              <div class="gbox">
+                <div class="gt">★ 회원 전용 채팅방 ★</div>
+                <p>로그인 후 이용하실 수 있습니다 (_ _)<br>처음 오셨나요?<br><b>회원가입 신청 → 관리자 승인</b> 후 입장!!</p>
+                <div class="gbtns"><button class="gbtn blue" type="button" data-login>로그인</button><button class="gbtn gray" type="button" data-signup>회원가입</button></div>
+              </div>
+            </div>
             <div class="members">
               <h3>MEMBERS</h3>
               <ul id="members"></ul>
@@ -542,6 +592,8 @@
               </div>
               <div class="adminbar" id="adminBar" hidden>
                 <b>★ 관리자 모드</b><span>메시지 옆 [삭제] [차단] 버튼 사용</span>
+                <button type="button" id="reqBtn">가입 요청 (0)</button>
+                <button type="button" id="memBtn">회원 목록 (0)</button>
                 <button type="button" id="lockBtn">채팅 닫기</button>
                 <button type="button" id="banListBtn">차단 목록 (0)</button>
                 <button type="button" id="adminOut">로그아웃</button>
@@ -596,6 +648,55 @@
   </div>
 </div>
 
+<div class="overlay" id="loginDlg">
+  <div class="dlg" style="width:340px">
+    <div class="titlebar"><span class="t">2001.EXE 회원 로그인</span><div class="ctl"><span class="x" data-close>×</span></div></div>
+    <form class="body sform" id="loginForm2">
+      <label>아이디<input type="text" id="loginId2" autocomplete="username" maxlength="12" autocapitalize="off"></label>
+      <label>비밀번호<input type="password" id="loginPw2" autocomplete="current-password" maxlength="64"></label>
+      <div class="err" id="loginErr2"></div>
+      <div class="rbtns"><button type="submit" class="dbtn">로그인</button><button type="button" class="dbtn" data-signup>회원가입</button><button type="button" class="dbtn" data-close>취소</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="overlay" id="signupDlg">
+  <div class="dlg" style="width:400px">
+    <div class="titlebar"><span class="t">★ 2001.EXE 회원가입 신청 ★</span><div class="ctl"><span class="x" data-close>×</span></div></div>
+    <form class="body sform" id="signupForm">
+      <div class="sintro">2001.EXE는 <b>회원 전용</b> 사이트입니다.<br>신청하시면 관리자가 확인 후 승인해 드려요 (_ _)</div>
+      <label>아이디 <small>(영어 소문자 / 숫자 / 한글 2~12자)</small><input id="suId" maxlength="12" autocomplete="username" autocapitalize="off"></label>
+      <label>비밀번호 <small>(6자 이상)</small><input type="password" id="suPw" maxlength="64" autocomplete="new-password"></label>
+      <label>비밀번호 확인<input type="password" id="suPw2" maxlength="64" autocomplete="new-password"></label>
+      <label class="who">누구세요?? <small>(관리자가 알아볼 수 있게 적어주세요)</small>
+        <textarea id="suWho" maxlength="200" rows="3" placeholder="예) ○○ 친구 △△입니다 / ○○에서 보고 왔어요"></textarea></label>
+      <div class="err" id="suErr"></div>
+      <div class="rbtns"><button type="submit" class="dbtn">신청하기</button><button type="button" class="dbtn" data-close>취소</button></div>
+    </form>
+    <div class="body sdone" id="signupDone" hidden>
+      <div class="big">★☆ 가입 신청 완료!! ☆★</div>
+      <p>관리자가 확인하고 승인하면<br>로그인 할 수 있어요~ 조금만 기다려 주세요 (_ _)</p>
+      <div class="rbtns"><button type="button" class="dbtn" data-close>확인</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="reqDlg">
+  <div class="dlg" style="width:520px">
+    <div class="titlebar"><span class="t">가입 요청</span><div class="ctl"><span class="x" data-close>×</span></div></div>
+    <div class="body" style="display:block"><div class="banlist" id="reqList"></div></div>
+    <div class="foot"><button data-close>닫기</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="memDlg">
+  <div class="dlg" style="width:520px">
+    <div class="titlebar"><span class="t">회원 목록</span><div class="ctl"><span class="x" data-close>×</span></div></div>
+    <div class="body" style="display:block"><div class="banlist" id="memList"></div></div>
+    <div class="foot"><button data-close>닫기</button></div>
+  </div>
+</div>
+
 <div class="overlay" id="couponDlg">
   <div class="dlg coupon" style="width:380px">
     <div class="titlebar"><span class="t">★ 쿠폰 등록 ★</span></div>
@@ -617,7 +718,8 @@
       <div class="ntitle">★☆★ 2001.EXE 이용 안내 ★☆★</div>
       <p>안녕하세요~ <b class="y">2001.EXE 운영자</b> 입니다 (_ _)<br>저희 사이트를 찾아주셔서 감사합니다 ^^*</p>
       <div class="nsec">■ 처음 오신 분들 꼭!! 읽어주세요</div>
-      <p>로그인, 회원가입 <b class="p">필요 없어요~</b><br>접속하면 닉네임이 <b class="y">랜덤 지급!!</b><br>채팅 칠 때마다 닉네임이 바뀌니까 맘 편히 수다 떠세요~♬</p>
+      <p>2001.EXE는 <b class="p">회원 전용</b>이에요~<br><b class="y">회원가입 신청</b> → 누구신지 알려주시면 → <b class="y">관리자 승인</b> 후 입장!!</p>
+      <p>그래도 채팅은 <b class="y">완전 익명!!</b><br>닉네임은 랜덤이고 채팅 칠 때마다 바뀌니까 맘 편히 수다 떠세요~♬</p>
       <div class="nsec">■ 메뉴 안내</div>
       <ul>
         <li><b class="c">라이브채팅</b> → 채팅 크게 보기<br><span class="g">(화면이 안 움직여서 편해요~ 폰 유저 강추!!)</span></li>
