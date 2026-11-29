@@ -274,10 +274,9 @@ export class ChatRoom extends DurableObject {
     if (del.length) await this.ctx.storage.delete(del);
   }
 
-  // ───────── 채팅 연결 (회원/관리자만) ─────────
+  // ───────── 채팅 연결: 누구나 구경 가능, 채팅은 회원/관리자만 ─────────
   async openSocket(request, h) {
-    const s = await this.session(request);
-    if (!s) return new Response("로그인이 필요합니다", { status: 401 });
+    const s = await this.session(request);   // 없으면 비회원(구경만)
 
     // 한 곳에서 창을 너무 많이 여는 것(도배/공격) 제한 → 연결 자체를 거절
     const same = this.sockets().filter((x) => { const i = this.info(x); return i && i.h === h && !i.banned; }).length;
@@ -287,19 +286,19 @@ export class ChatRoom extends DurableObject {
     this.ctx.acceptWebSocket(server);
 
     const bans = (await this.ctx.storage.get("bans")) || {};
-    if (bans[h] && !s.admin) {
+    if (bans[h] && !s?.admin) {
       server.serializeAttachment({ banned: true });
       server.send(JSON.stringify({ type: "banned" }));
       server.close(4003, "banned");
       return new Response(null, { status: 101, webSocket: client });
     }
 
-    const admin = !!s.admin;
-    server.serializeAttachment({ nick: admin ? ADMIN_NICK : randomNick(), h, uid: s.id || null, admin, last: 0 });
+    const admin = !!s?.admin;
+    server.serializeAttachment({ nick: admin ? ADMIN_NICK : randomNick(), h, uid: s?.id || null, admin, guest: !s, last: 0 });
 
     const history = (await this.ctx.storage.get("history")) || [];
     const locked = (await this.ctx.storage.get("locked")) || false;
-    server.send(JSON.stringify({ type: "welcome", history: history.map(strip), locked, admin }));
+    server.send(JSON.stringify({ type: "welcome", history: history.map(strip), locked, admin, member: !!s }));
     if (admin) {
       server.send(JSON.stringify({ type: "bans", bans: await this.banList() }));
       server.send(JSON.stringify({ type: "requests", list: await this.requestList() }));
@@ -337,6 +336,10 @@ export class ChatRoom extends DurableObject {
     if (!text) return;
 
     const now = Date.now();
+    if (info.guest) {
+      ws.send(JSON.stringify({ type: "system", text: "채팅은 회원만 할 수 있어요. 로그인 해주세요 (_ _)", ts: now }));
+      return;
+    }
     if (!info.admin && (await this.ctx.storage.get("locked"))) {
       ws.send(JSON.stringify({ type: "system", text: "지금은 채팅방이 얼어 있어요. 관리자가 풀 때까지 기다려 주세요 (_ _)", ts: now }));
       return;

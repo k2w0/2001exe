@@ -167,7 +167,11 @@
   .newmsg b { color: #ffe14a; }
   .dlg [hidden] { display: none !important; }
   /* 로그인 / 회원가입 */
-  #loginForm[hidden], #loginIn[hidden], .gate[hidden] { display: none !important; }
+  #loginForm[hidden], #loginIn[hidden], .guestbar[hidden], .inputrow[hidden] { display: none !important; }
+  .guestbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #ff3cf0; background: linear-gradient(180deg, #3a0a5e, #14031f); box-shadow: 0 0 8px #b31bff inset; }
+  .guestbar span { flex: 1; color: #fff; font: 14px "Malgun Gothic", sans-serif; }
+  .guestbar span b { color: #ffe14a; }
+  .guestbar .gbtn { flex: 0 0 auto; height: 34px; padding: 0 14px; font-size: 15px; }
   .login .lerr { color: #ff9a9a; font-size: 12px; min-height: 0; }
   .login .lerr:empty { display: none; }
   .login .hello { text-align: center; color: #fff; font: 15px/1.6 "Malgun Gothic", sans-serif; padding: 4px 0 6px; }
@@ -329,7 +333,9 @@
     /* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대해서 흔들림 → 16px로 */
     .inputrow input, .coupon input, #adminKey, .sform input, .sform textarea, .login input { font-size: 16px; }
     .members ul { overscroll-behavior: contain; }
-    .gate { place-items: start center; padding-top: 24px; }
+    .guestbar { flex-wrap: wrap; }
+    .guestbar span { flex-basis: 100%; text-align: center; }
+    .guestbar .gbtn { flex: 1; }
     .chat-head { gap: 6px; }
     .chat-head h2 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     .online { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
@@ -562,13 +568,6 @@
             <div class="online"><span class="led"></span>현재 접속자 : <b id="count">0</b> 명<button type="button" class="exitbtn" id="chatExit">✕ 나가기</button></div>
           </div>
           <div class="chat-body">
-            <div class="gate" id="gate" hidden>
-              <div class="gbox">
-                <div class="gt">★ 회원 전용 채팅방 ★</div>
-                <p>로그인 후 이용하실 수 있습니다 (_ _)<br>처음 오셨나요?<br><b>회원가입 신청 → 관리자 승인</b> 후 입장!!</p>
-                <div class="gbtns"><button class="gbtn blue" type="button" data-login>로그인</button><button class="gbtn gray" type="button" data-signup>회원가입</button></div>
-              </div>
-            </div>
             <div class="members">
               <h3>MEMBERS</h3>
               <ul id="members"></ul>
@@ -599,6 +598,11 @@
                 <button type="button" id="adminOut">로그아웃</button>
               </div>
               <div class="lockbar" id="lockBar" hidden>■ 채팅방 얼음!! ■ 관리자가 채팅을 잠시 닫았습니다. 진정되면 다시 열려요~</div>
+              <div class="guestbar" id="guestBar" hidden>
+                <span>채팅은 <b>회원</b>만 할 수 있어요~ 구경은 맘껏!! ^^</span>
+                <button type="button" class="gbtn blue" data-login>로그인</button>
+                <button type="button" class="gbtn gray" data-signup>회원가입</button>
+              </div>
               <form class="inputrow" id="form">
                 <label for="msg">메시지 입력 :</label>
                 <input id="msg" maxlength="300" autocomplete="off">
@@ -718,7 +722,7 @@
       <div class="ntitle">★☆★ 2001.EXE 이용 안내 ★☆★</div>
       <p>안녕하세요~ <b class="y">2001.EXE 운영자</b> 입니다 (_ _)<br>저희 사이트를 찾아주셔서 감사합니다 ^^*</p>
       <div class="nsec">■ 처음 오신 분들 꼭!! 읽어주세요</div>
-      <p>2001.EXE는 <b class="p">회원 전용</b>이에요~<br><b class="y">회원가입 신청</b> → 누구신지 알려주시면 → <b class="y">관리자 승인</b> 후 입장!!</p>
+      <p>대화 <b class="p">구경은 누구나~</b> 채팅은 <b class="p">회원만!!</b><br><b class="y">회원가입 신청</b> → 누구신지 알려주시면 → <b class="y">관리자 승인</b> 후 채팅 가능!!</p>
       <p>그래도 채팅은 <b class="y">완전 익명!!</b><br>닉네임은 랜덤이고 채팅 칠 때마다 바뀌니까 맘 편히 수다 떠세요~♬</p>
       <div class="nsec">■ 메뉴 안내</div>
       <ul>

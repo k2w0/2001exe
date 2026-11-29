@@ -197,9 +197,12 @@
           log.textContent = "";
           loading = true; d.history.forEach(add); loading = false;
           log.scrollTop = log.scrollHeight; unseen = 0; $("newMsg").hidden = true;
-          add({ type: "system", text: "익명으로 입장하셨습니다. 채팅을 칠 때마다 닉네임이 바뀝니다.", ts: Date.now() });
+          add({ type: "system", ts: Date.now(), text: d.member
+            ? "익명으로 입장하셨습니다. 채팅을 칠 때마다 닉네임이 바뀝니다."
+            : "구경 중이에요~ 채팅하려면 로그인 해주세요 (_ _)" });
           send.disabled = false; msg.disabled = false;
           if (d.admin) { isAdmin = true; document.body.classList.add("admin"); $("adminBar").hidden = false; }
+          setGuest(!d.member);
           applyLock(!!d.locked);
           if (!isTouch && !d.locked) msg.focus();   // 휴대폰에서는 자동으로 키보드 안 띄움
           statusEl.textContent = "완료";
@@ -214,8 +217,8 @@
           statusEl.textContent = "접속이 차단되었습니다.";
           showPopup("관리자에 의해 접속이 차단되었습니다.");
           break;
-        case "kicked":
-          banned = true; setLoggedIn(null); showGate(true);
+        case "kicked":   // 탈퇴 처리 → 비회원(구경만)으로 다시 연결됨
+          setLoggedIn(null);
           showPopup("관리자에 의해 탈퇴 처리되었습니다.");
           break;
         case "bans": renderBans(d.bans); break;
@@ -227,8 +230,6 @@
     ws.onclose = async () => {
       send.disabled = true;
       if (banned) return;
-      const d = await api("/api/me");   // 로그인이 풀렸으면 재연결 대신 로그인 화면
-      if (d.ok === false && !d.error) { setLoggedIn(null); showGate(true); statusEl.textContent = "완료"; return; }
       const wait = Math.min(1000 * 2 ** retry++, 15000);
       statusEl.textContent = `페이지를 표시할 수 없습니다. ${Math.round(wait / 1000)}초 후 다시 연결합니다...`;
       setTimeout(connect, wait);
@@ -258,8 +259,7 @@
     if (!d.ok) { $("adminErr").textContent = d.error || "로그인 실패"; return; }
     $("adminDlg").classList.remove("show");
     history.replaceState(null, "", location.pathname);
-    if (ws) { ws.onclose = null; ws.close(); }
-    banned = false; retry = 0; boot();
+    boot_admin();
   });
   $("adminCancel").addEventListener("click", () => $("adminDlg").classList.remove("show"));
   $("lockBtn").addEventListener("click", () => wsSend({ type: "lock", on: !locked }));
@@ -334,26 +334,22 @@
       return await r.json();
     } catch { return { ok: false, error: "서버 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요." }; }
   }
-  let presTimer = null;
-  function showGate(on) {
-    $("gate").hidden = !on;
-    if (on) {
-      if (ws) { ws.onclose = null; try { ws.close(); } catch {} ws = null; }
-      log.textContent = ""; msg.disabled = true; send.disabled = true;
-      if (!presTimer) {   // 비회원도 접속자 목록은 보이게
-        const f = async () => { const d = await api("/api/presence"); if (d.ok) presence({ users: d.users, me: null }); };
-        f(); presTimer = setInterval(f, 45000);
-      }
-    } else { clearInterval(presTimer); presTimer = null; }
+  let isGuest = true;
+  function setGuest(on) {   // 비회원: 대화는 보이고 입력칸 대신 로그인 안내
+    isGuest = on;
+    $("guestBar").hidden = !on; $("form").hidden = on;
+    if (on && document.body.classList.contains("chatfull") && isTouch) msg.blur();
   }
+  function reconnect() { if (ws) { ws.onclose = null; try { ws.close(); } catch {} } banned = false; retry = 0; connect(); }
   function setLoggedIn(m) {
     $("loginForm").hidden = !!m; $("loginIn").hidden = !m;
     $("meId").textContent = m ? (m.admin ? "관리자" : m.id) : "";
   }
+  async function boot_admin() { const d = await api("/api/me"); setLoggedIn(d.ok ? d : null); reconnect(); }
   async function boot() {
     const d = await api("/api/me");
-    if (d.ok) { setLoggedIn(d); showGate(false); connect(); }
-    else { setLoggedIn(null); showGate(true); statusEl.textContent = "완료"; }
+    setLoggedIn(d.ok ? d : null);
+    connect();
   }
   async function doLogin(id, pw, errEl) {
     errEl.textContent = "";
@@ -361,8 +357,7 @@
     if (!id || !pw) { errEl.textContent = "아이디와 비밀번호를 입력하세요."; return false; }
     const d = await api("/api/login", { id, pw });
     if (!d.ok) { errEl.textContent = d.error || "로그인 실패"; return false; }
-    banned = false; retry = 0;
-    setLoggedIn({ id: d.id }); showGate(false); connect();
+    setLoggedIn({ id: d.id }); reconnect();   // 회원으로 다시 연결 → 채팅 가능
     return true;
   }
   $("loginForm").addEventListener("submit", async (e) => {
