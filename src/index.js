@@ -121,9 +121,50 @@ const sameOrigin = (request, url) => {
   try { return new URL(o).host === url.host; } catch { return false; }
 };
 
+// ───── 사이트 임시 닫기: true = 닫힘 페이지만 보임 / false = 정상 운영 ─────
+// (채팅 기록, 회원 정보는 그대로 보존됨)
+const SITE_CLOSED = true;
+
+const CLOSED_HTML = `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2001.EXE - 사이트 점검 중</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{background:#3a6ea5;display:grid;place-items:center;font:14px/1.7 "Dotum","돋움","Gulim",sans-serif;padding:12px;box-sizing:border-box}
+  .win{width:420px;max-width:100%;background:#d4d0c8;padding:3px;box-shadow:inset -1px -1px #404040,inset 1px 1px #d4d0c8,inset -2px -2px #808080,inset 2px 2px #fff,4px 4px 14px rgba(0,0,0,.45)}
+  .tb{background:linear-gradient(90deg,#0a246a,#3a6ec8 55%,#a6caf0);color:#fff;font:bold 13px Tahoma,"Dotum",sans-serif;padding:3px 6px}
+  .bd{background:radial-gradient(ellipse at 50% 0,#1b3c9a,#061340 60%,#020822);color:#e8eeff;text-align:center;padding:26px 18px;border:2px solid #3b6dff;margin:3px}
+  h1{margin:0 0 6px;font:italic 900 34px "Arial Black",Impact,sans-serif;letter-spacing:-1px;color:#e8eef4;text-shadow:2px 3px 0 #000,0 0 10px #3a7dff}
+  h1 em{color:#ff3a3a}
+  .t{font:900 20px "Malgun Gothic",sans-serif;margin:10px 0;animation:r .8s steps(1) infinite}
+  @keyframes r{0%{color:#ff3cf0}25%{color:#ffe14a}50%{color:#3cff6a}75%{color:#2ab8ff}}
+  .y{color:#ffe14a;font-weight:bold}.g{color:#9aa8cc;font-size:12px}
+  .ft{display:flex;justify-content:flex-end;padding:4px 6px}
+  .ft span{padding:3px 18px;background:#d4d0c8;box-shadow:inset -1px -1px #404040,inset 1px 1px #fff,inset -2px -2px #808080,0 0 0 1px #000}
+</style></head><body>
+<div class="win"><div class="tb">2001.EXE - Microsoft Internet Explorer</div>
+<div class="bd">
+  <h1>2001<em>.EXE</em></h1>
+  <div class="t">★☆ 사이트 점검 중 ☆★</div>
+  <p>지금은 사이트가 <span class="y">잠시 문을 닫았어요</span> (_ _)</p>
+  <p>더 좋은 모습으로 돌아올게요~<br>다시 열면 꼭!! 공지할게요 ^ㅡ^*</p>
+  <p class="g">페이지를 표시할 수 없습니다. 나중에 다시 시도하십시오.</p>
+</div>
+<div class="ft"><span>확인</span></div></div>
+</body></html>`;
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (SITE_CLOSED) {
+      if (url.pathname === "/ws" || url.pathname.startsWith("/api/")) return new Response("closed", { status: 503 });
+      return new Response(CLOSED_HTML, { status: 503, headers: {
+        "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "3600",
+        "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+      } });
+    }
     const room = () => env.CHAT.get(env.CHAT.idFromName("lobby"));
 
     if (url.pathname === "/ws") {
@@ -144,7 +185,7 @@ export default {
       }
       return room().fetch(request);
     }
-    return new Response("Not found", { status: 404 });
+    return env.ASSETS.fetch(request);   // 그 외에는 public 폴더의 파일(사이트 화면)
   },
 };
 

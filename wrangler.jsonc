@@ -6,7 +6,10 @@
 
   // public 폴더의 index.html 등을 그대로 사이트 화면으로 보여줌
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    // 사이트 닫기(CLOSED) 기능을 위해 모든 요청을 먼저 src/index.js가 받음
+    "run_worker_first": true,
+    "binding": "ASSETS"
   },
 
   // 실시간 채팅방 (Durable Object)
