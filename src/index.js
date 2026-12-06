@@ -125,6 +125,10 @@ const sameOrigin = (request, url) => {
 // (채팅 기록, 회원 정보는 그대로 보존됨)
 const SITE_CLOSED = true;
 
+// ───── 회원 정보 일괄 삭제: 이 값을 새 값으로 바꿔 배포하면, 사이트에 처음 접속이 들어올 때 한 번만 실행됨 ─────
+// 삭제 대상: 회원 계정, 가입 요청, 로그인 상태 (채팅 기록/차단 목록은 유지)
+const MEMBER_WIPE_ID = "wipe-2026-12-06";
+
 const CLOSED_HTML = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2001.EXE - 사이트 점검 중</title>
@@ -154,10 +158,12 @@ const CLOSED_HTML = `<!DOCTYPE html>
 </body></html>`;
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (SITE_CLOSED) {
+      // 닫혀 있어도 회원 정보 삭제 같은 관리 작업은 뒤에서 실행
+      ctx.waitUntil(env.CHAT.get(env.CHAT.idFromName("lobby")).fetch("https://internal/__maint").catch(() => {}));
       if (url.pathname === "/ws" || url.pathname.startsWith("/api/")) return new Response("closed", { status: 503 });
       return new Response(CLOSED_HTML, { status: 503, headers: {
         "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "3600",
@@ -192,6 +198,8 @@ export default {
 export class ChatRoom extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
+    await this.maintenance();
+    if (url.pathname === "/__maint") return new Response("ok");
     const ip = request.headers.get("CF-Connecting-IP") || "local";
     const h = await hashIp(ip, this.env.ADMIN_KEY || "2001exe");
     if (url.pathname === "/ws") return this.openSocket(request, h);
@@ -200,6 +208,21 @@ export class ChatRoom extends DurableObject {
     } catch (e) {
       return json({ ok: false, error: "서버 오류가 났어요. 잠시 후 다시 시도해 주세요." }, 500);
     }
+  }
+
+  // 회원 정보 일괄 삭제 (MEMBER_WIPE_ID가 바뀌었을 때 한 번만)
+  async maintenance() {
+    if (this.wipeChecked === MEMBER_WIPE_ID) return;
+    if ((await this.ctx.storage.get("wipeDone")) !== MEMBER_WIPE_ID) {
+      for (const prefix of ["user:", "req:", "sess:"]) {
+        const keys = [...(await this.ctx.storage.list({ prefix })).keys()];
+        for (let i = 0; i < keys.length; i += 128) await this.ctx.storage.delete(keys.slice(i, i + 128));
+      }
+      await this.ctx.storage.put("wipeDone", MEMBER_WIPE_ID);
+      // 접속 중인 회원은 비회원으로 전환
+      this.kick((si) => !!si.uid, { type: "kicked" });
+    }
+    this.wipeChecked = MEMBER_WIPE_ID;
   }
 
   // ───────── 로그인 / 회원가입 API ─────────
